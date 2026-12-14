@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --accent: #ff3d5a;
+    --accent-2: #ff8a3d;
+    --violet: #7c5cff;
+    --text: #f2f3f8;
+    --muted: #9aa0b4;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%;
+    background: transparent;
+    overflow: hidden;
+    font-family: "Inter", system-ui, sans-serif;
+    color: var(--text);
+  }
+  #stage {
+    position: absolute; inset: 0;
+    border-radius: 28px;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 90% at 70% 40%, rgba(124, 92, 255, .20), transparent 55%),
+      radial-gradient(90% 80% at 85% 70%, rgba(255, 61, 90, .22), transparent 60%),
+      linear-gradient(180deg, #070811 0%, #04050a 100%);
+    border: 1px solid rgba(255,255,255,.07);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+
+  /* CSS fallback orb when WebGL or the CDN is unavailable */
+  #fallback {
+    position: absolute; right: 8%; top: 50%;
+    width: 340px; height: 340px; margin-top: -170px;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), transparent 18%),
+      radial-gradient(circle at 50% 50%, var(--accent) 0%, #7a1030 45%, #120612 72%);
+    box-shadow: 0 0 120px rgba(255, 61, 90, .45), inset -30px -40px 80px rgba(0,0,0,.6);
+    animation: floatOrb 7s ease-in-out infinite;
+    opacity: 0; transition: opacity .8s ease;
+  }
+  body.no-webgl #fallback { opacity: 1; }
+  @keyframes floatOrb {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-16px) rotate(8deg); }
+  }
+
+  /* Text overlay */
+  .copy {
+    position: absolute; left: 6%; top: 50%;
+    transform: translateY(-56%);
+    max-width: 560px;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 7px 14px 7px 8px;
+    border-radius: 999px;
+    font-size: 12.5px; font-weight: 500; letter-spacing: .02em;
+    color: #ffd7de;
+    background: rgba(255, 61, 90, .10);
+    border: 1px solid rgba(255, 61, 90, .28);
+    backdrop-filter: blur(10px);
+    opacity: 0; animation: rise .9s .15s cubic-bezier(.2,.8,.2,1) forwards;
+  }
+  .eyebrow .dot {
+    width: 20px; height: 20px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    box-shadow: 0 0 16px rgba(255, 61, 90, .7);
+    font-size: 11px; color: #fff;
+  }
+  h1 {
+    margin-top: 22px;
+    font-family: "Space Grotesk", "Inter", sans-serif;
+    font-weight: 700;
+    font-size: clamp(38px, 5.2vw, 66px);
+    line-height: 1.02;
+    letter-spacing: -.035em;
+    opacity: 0; animation: rise 1s .3s cubic-bezier(.2,.8,.2,1) forwards;
+  }
+  h1 .grad {
+    background: linear-gradient(100deg, #fff 0%, #ffb3c0 30%, var(--accent) 60%, var(--accent-2) 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+    animation: shimmer 6s ease-in-out infinite;
+  }
+  p.sub {
+    margin-top: 18px;
+    font-size: clamp(15px, 1.35vw, 18px);
+    line-height: 1.6;
+    color: var(--muted);
+    max-width: 440px;
+    opacity: 0; animation: rise 1s .45s cubic-bezier(.2,.8,.2,1) forwards;
+  }
+  .chips {
+    margin-top: 26px;
+    display: flex; gap: 10px; flex-wrap: wrap;
+    opacity: 0; animation: rise 1s .6s cubic-bezier(.2,.8,.2,1) forwards;
+  }
+  .chip {
+    font-size: 12.5px; color: #cfd3e2;
+    padding: 8px 13px; border-radius: 12px;
+    background: rgba(255,255,255,.045);
+    border: 1px solid rgba(255,255,255,.08);
+    backdrop-filter: blur(8px);
+  }
+  .chip b { color: #fff; font-weight: 600; margin-right: 6px; }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(22px); filter: blur(6px); }
+    to   { opacity: 1; transform: translateY(0); filter: blur(0); }
+  }
+  @keyframes shimmer {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+
+  /* Soft vignette so text stays readable over the scene */
+  .veil {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: linear-gradient(90deg, rgba(4,5,10,.88) 0%, rgba(4,5,10,.55) 38%, transparent 62%);
+  }
+  .scroll-hint {
+    position: absolute; left: 50%; bottom: 18px; z-index: 2;
+    transform: translateX(-50%);
+    width: 22px; height: 34px; border-radius: 12px;
+    border: 1.5px solid rgba(255,255,255,.25);
+  }
+  .scroll-hint::after {
+    content: ""; position: absolute; left: 50%; top: 7px;
+    width: 3px; height: 7px; margin-left: -1.5px; border-radius: 2px;
+    background: #fff; animation: wheel 1.8s ease-in-out infinite;
+  }
+  @keyframes wheel { 0% { opacity: 0; transform: translateY(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(10px); } }
+
+  @media (max-width: 760px) {
+    .veil { background: linear-gradient(180deg, rgba(4,5,10,.2) 0%, rgba(4,5,10,.85) 70%); }
+    .copy { top: auto; bottom: 8%; transform: none; left: 6%; right: 6%; }
+    #fallback { width: 220px; height: 220px; right: 50%; margin-right: -110px; top: 30%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001s !important; animation-iteration-count: 1 !important; }
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="fallback"></div>
+  <div class="veil"></div>
+  <div class="copy">
+    <span class="eyebrow"><span class="dot">✦</span>Local AI · No API keys · Open source</span>
+    <h1>Understand any<br><span class="grad">GitHub repo</span><br>in a minute.</h1>
+    <p class="sub">Paste a public repository. CodeExplainer reads the code, maps its structure and writes a clear, beginner-friendly walkthrough with a local AI model.</p>
+    <div class="chips">
+      <span class="chip"><b>01</b>Fetch</span>
+      <span class="chip"><b>02</b>Read the code</span>
+      <span class="chip"><b>03</b>Explain</span>
+    </div>
+  </div>
+  <div class="scroll-hint"></div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.171.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.171.0/examples/jsm/"
+} }
+</script>
+<script>
+  // If the module below never starts (CDN blocked, old browser), show the CSS orb.
+  window.__heroTimer = setTimeout(function () { document.body.classList.add("no-webgl"); }, 4000);
+</script>
+<script type="module">
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+clearTimeout(window.__heroTimer);
+
+const stage = document.getElementById("stage");
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+} catch (e) {
+  document.body.classList.add("no-webgl");
+  throw e;
+}
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+stage.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x04050a, 0.045);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+camera.position.set(0, 0, 13);
+
+// The whole sculpture sits to the right of the headline.
+const rig = new THREE.Group();
+scene.add(rig);
+
+const ACCENT = new THREE.Color(0xff3d5a);
+const ACCENT2 = new THREE.Color(0xff8a3d);
+const VIOLET = new THREE.Color(0x7c5cff);
+
+// Lights
+scene.add(new THREE.AmbientLight(0x404060, 0.6));
+const keyLight = new THREE.PointLight(0xff3d5a, 60, 40);
+keyLight.position.set(4, 3, 6);
+scene.add(keyLight);
+const rimLight = new THREE.PointLight(0x7c5cff, 50, 40);
+rimLight.position.set(-5, -2, 3);
+scene.add(rimLight);
+
+// 1. Glass-like core
+const coreGeo = new THREE.IcosahedronGeometry(1.55, 4);
+const coreMat = new THREE.MeshPhysicalMaterial({
+  color: 0x1a0710,
+  metalness: 0.2,
+  roughness: 0.12,
+  clearcoat: 1,
+  clearcoatRoughness: 0.08,
+  emissive: ACCENT,
+  emissiveIntensity: 0.22,
+  iridescence: 0.6,
+  iridescenceIOR: 1.5,
+});
+const core = new THREE.Mesh(coreGeo, coreMat);
+rig.add(core);
+
+// 2. Wireframe shell
+const shell = new THREE.LineSegments(
+  new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(2.25, 1)),
+  new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending })
+);
+rig.add(shell);
+
+// 3. "Dependency graph": nodes on a sphere linked to their nearest neighbours
+const NODE_COUNT = 90;
+const nodePositions = [];
+for (let i = 0; i < NODE_COUNT; i++) {
+  // Fibonacci sphere for an even spread
+  const y = 1 - (i / (NODE_COUNT - 1)) * 2;
+  const r = Math.sqrt(1 - y * y);
+  const theta = i * Math.PI * (3 - Math.sqrt(5));
+  const radius = 3.3 + (Math.random() - 0.5) * 0.5;
+  nodePositions.push(new THREE.Vector3(Math.cos(theta) * r * radius, y * radius, Math.sin(theta) * r * radius));
+}
+const nodeGeo = new THREE.BufferGeometry().setFromPoints(nodePositions);
+const nodeColors = new Float32Array(NODE_COUNT * 3);
+nodePositions.forEach((_, i) => {
+  const c = ACCENT.clone().lerp(i % 3 === 0 ? VIOLET : ACCENT2, Math.random() * 0.8);
+  nodeColors.set([c.r, c.g, c.b], i * 3);
+});
+nodeGeo.setAttribute("color", new THREE.BufferAttribute(nodeColors, 3));
+
+function glowSprite() {
+  const size = 64;
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.25, "rgba(255,255,255,.8)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+  return new THREE.CanvasTexture(c);
+}
+const sprite = glowSprite();
+
+const nodes = new THREE.Points(nodeGeo, new THREE.PointsMaterial({
+  size: 0.32, map: sprite, vertexColors: true, transparent: true,
+  depthWrite: false, blending: THREE.AdditiveBlending,
+}));
+const graph = new THREE.Group();
+graph.add(nodes);
+
+const linkPts = [];
+nodePositions.forEach((a, i) => {
+  const nearest = nodePositions
+    .map((b, j) => ({ j, d: a.distanceTo(b) }))
+    .filter(o => o.j > i)
+    .sort((x, y) => x.d - y.d)
+    .slice(0, 2);
+  nearest.forEach(({ j }) => linkPts.push(a, nodePositions[j]));
+});
+const links = new THREE.LineSegments(
+  new THREE.BufferGeometry().setFromPoints(linkPts),
+  new THREE.LineBasicMaterial({ color: 0xff6b84, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })
+);
+graph.add(links);
+rig.add(graph);
+
+// 4. Orbit rings
+const rings = [];
+[[4.4, 0.012, ACCENT, 1.2, 0.3], [5.1, 0.008, VIOLET, -0.5, -0.6], [3.8, 0.01, ACCENT2, 0.3, 1.1]].forEach(([r, t, col, rx, rz]) => {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(r, t, 8, 220),
+    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending })
+  );
+  ring.rotation.set(rx, 0, rz);
+  rig.add(ring);
+  rings.push(ring);
+
+  // a bright "packet" travelling along each ring
+  const packet = new THREE.Mesh(new THREE.SphereGeometry(0.07, 16, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  packet.userData = { r, speed: 0.4 + Math.random() * 0.5, phase: Math.random() * Math.PI * 2 };
+  ring.add(packet);
+  ring.userData.packet = packet;
+});
+
+// 5. Deep star field
+const STARS = 2200;
+const starPos = new Float32Array(STARS * 3);
+const starCol = new Float32Array(STARS * 3);
+for (let i = 0; i < STARS; i++) {
+  const r = 18 + Math.random() * 60;
+  const th = Math.random() * Math.PI * 2;
+  const ph = Math.acos(2 * Math.random() - 1);
+  starPos.set([r * Math.sin(ph) * Math.cos(th), r * Math.sin(ph) * Math.sin(th), -Math.abs(r * Math.cos(ph))], i * 3);
+  const c = new THREE.Color(0xffffff).lerp(Math.random() > 0.7 ? ACCENT : VIOLET, Math.random() * 0.5);
+  starCol.set([c.r, c.g, c.b], i * 3);
+}
+const starGeo = new THREE.BufferGeometry();
+starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+starGeo.setAttribute("color", new THREE.BufferAttribute(starCol, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({
+  size: 0.18, map: sprite, vertexColors: true, transparent: true, opacity: 0.85,
+  depthWrite: false, blending: THREE.AdditiveBlending,
+}));
+scene.add(stars);
+
+// Post-processing: bloom gives the neon glow
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.85, 0.55, 0.12);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+function layout() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  bloom.resolution.set(w / 2, h / 2);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  const narrow = w < 760;
+  rig.position.set(narrow ? 0 : 4.3, narrow ? 1.6 : 0, 0);
+  rig.scale.setScalar(narrow ? 0.62 : 0.9);
+}
+new ResizeObserver(layout).observe(stage);
+layout();
+
+// Pointer parallax (smoothed)
+const pointer = new THREE.Vector2();
+const smooth = new THREE.Vector2();
+window.addEventListener("pointermove", (e) => {
+  pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+});
+window.addEventListener("pointerleave", () => pointer.set(0, 0));
+
+// Intro: the sculpture scales up from nothing
+let intro = 0;
+const clock = new THREE.Clock();
+let running = true;
+
+let rafId = null;
+function start() {
+  if (running && rafId === null && !reduceMotion) rafId = requestAnimationFrame(tick);
+}
+
+// Pause rendering when the hero is scrolled out of view or the tab is hidden
+new IntersectionObserver(([entry]) => { running = entry.isIntersecting; start(); }).observe(stage);
+document.addEventListener("visibilitychange", () => { running = !document.hidden; clock.getDelta(); start(); });
+
+function frame(t, dt) {
+  intro = Math.min(1, intro + dt * 0.7);
+  const ease = 1 - Math.pow(1 - intro, 3);
+  rig.scale.setScalar((stage.clientWidth < 760 ? 0.62 : 0.9) * (0.4 + 0.6 * ease));
+
+  smooth.lerp(pointer, 0.06);
+  core.rotation.set(t * 0.18, t * 0.24, 0);
+  shell.rotation.set(-t * 0.12, t * 0.16, t * 0.05);
+  graph.rotation.y = t * 0.08;
+  graph.rotation.x = Math.sin(t * 0.2) * 0.15;
+  rings.forEach((ring, i) => {
+    ring.rotation.z += dt * (0.08 + i * 0.03) * (i % 2 ? -1 : 1);
+    const p = ring.userData.packet;
+    const a = p.userData.phase + t * p.userData.speed;
+    p.position.set(Math.cos(a) * p.userData.r, Math.sin(a) * p.userData.r, 0);
+  });
+  coreMat.emissiveIntensity = 0.2 + Math.sin(t * 1.6) * 0.08;
+  stars.rotation.y = t * 0.006;
+
+  rig.rotation.y = smooth.x * 0.35;
+  rig.rotation.x = -smooth.y * 0.22;
+  camera.position.x = smooth.x * 0.6;
+  camera.position.y = smooth.y * 0.4;
+  camera.lookAt(0, 0, 0);
+  rig.position.y = (stage.clientWidth < 760 ? 1.6 : 0) + Math.sin(t * 0.8) * 0.12;
+}
+
+function tick() {
+  rafId = null;
+  if (!running) return;
+  const dt = Math.min(clock.getDelta(), 0.05);
+  frame(clock.elapsedTime, dt);
+  composer.render();
+  start();
+}
+
+if (reduceMotion) {
+  intro = 1;
+  frame(2, 0);
+  composer.render();
+} else {
+  start();
+}
+</script>
+</body>
+</html>

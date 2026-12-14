@@ -21,6 +21,7 @@ OLLAMA_MODEL = os.getenv(
     "OLLAMA_MODEL",
     "qwen2.5:3b",
 )
+OLLAMA_NUM_CTX = int(os.getenv("OLLAMA_NUM_CTX", "8192"))
 
 # Small CPU-friendly model for Streamlit Community Cloud.
 # 135M parameters keeps inference far below the memory footprint of the
@@ -57,7 +58,51 @@ def local_model_name() -> str:
     return OLLAMA_MODEL
 
 
-def build_prompt(data: dict) -> str:
+INSTRUCTIONS = """
+You are a senior software engineer explaining a GitHub repository to a beginner.
+Use ONLY the repository content provided below. Do not invent functionality.
+
+Answer with exactly these Markdown sections, in this order:
+
+## PROJECT OVERVIEW
+What the repository does, in 3-5 simple sentences.
+
+## MAIN FEATURES
+3-7 bullet points.
+
+## MAIN TECHNOLOGIES
+Important languages, frameworks, libraries, databases and tools.
+
+## HOW IT WORKS
+The flow from input/request to output.
+
+## IMPORTANT FILES
+Important files and their purpose, as a bullet list.
+
+## SIMPLE ARCHITECTURE
+How the major components interact.
+
+Keep it beginner-friendly and concise.
+""".strip()
+
+# Character budgets for repository content. Ollama models have a large
+# context; the small cloud model gets a token-checked budget instead.
+DEFAULT_CONTEXT_CHARS = 18000
+DEFAULT_README_CHARS = 6000
+
+HF_MAX_INPUT_TOKENS = int(os.getenv("HF_MAX_INPUT_TOKENS", "2048"))
+HF_MAX_NEW_TOKENS = int(os.getenv("HF_MAX_NEW_TOKENS", "700"))
+
+
+def build_prompt(
+    data: dict,
+    context_chars: int = DEFAULT_CONTEXT_CHARS,
+    readme_chars: int = DEFAULT_README_CHARS,
+) -> str:
+    """
+    Instructions come first and are repeated briefly at the end, so that
+    trimming repository content can never remove what the model must do.
+    """
     source_sections = []
 
     for item in data["files"]:
@@ -67,48 +112,22 @@ def build_prompt(data: dict) -> str:
             f"--- END FILE ---"
         )
 
-    # Keep cloud prompt deliberately bounded for low-memory CPU inference.
-    repository_context = "".join(source_sections)[:18000]
+    repository_context = "".join(source_sections)[:context_chars]
+    readme = (data.get("readme") or "")[:readme_chars]
 
-    return f"""
-You are a senior software engineer explaining a GitHub repository to a beginner.
+    return f"""{INSTRUCTIONS}
 
 Repository: {data["full_name"]}
 Description: {data["description"]}
 Primary language: {data["language"]}
 
 README:
-{data.get("readme", "")[:6000]}
+{readme}
 
 REPOSITORY FILES:
 {repository_context}
 
-Generate an accurate explanation using ONLY the supplied repository content.
-Do not invent functionality.
-
-Use exactly these sections:
-
-## PROJECT OVERVIEW
-Explain what the repository does in 3-5 simple sentences.
-
-## MAIN FEATURES
-Give 3-7 bullet points.
-
-## MAIN TECHNOLOGIES
-List important languages, frameworks, libraries, databases and tools visible
-in the repository.
-
-## HOW IT WORKS
-Explain the flow from input/request to output based only on the supplied files.
-
-## IMPORTANT FILES
-List important files and their purpose.
-
-## SIMPLE ARCHITECTURE
-Explain how the major components interact.
-
-Keep the explanation beginner-friendly and concise.
-""".strip()
+Now write the explanation using the six sections listed at the top.""".strip()
 
 
 @lru_cache(maxsize=1)
@@ -144,10 +163,7 @@ def _hf_components():
     return tokenizer, model, torch
 
 
-def _explain_with_hugging_face(prompt: str) -> str:
-    tokenizer, model, torch = _hf_components()
-
-    # Use the model's chat template when available.
+def _render_chat(tokenizer, prompt: str) -> str:
     messages = [
         {
             "role": "system",
@@ -162,29 +178,59 @@ def _explain_with_hugging_face(prompt: str) -> str:
         },
     ]
 
-    if hasattr(tokenizer, "apply_chat_template"):
-        rendered = tokenizer.apply_chat_template(
+    if getattr(tokenizer, "chat_template", None):
+        return tokenizer.apply_chat_template(
             messages,
             tokenize=False,
             add_generation_prompt=True,
         )
-    else:
-        rendered = (
-            "System: Explain software repositories accurately and simply.\n\n"
-            f"User:\n{prompt}\n\nAssistant:"
+
+    return (
+        "System: Explain software repositories accurately and simply.\n\n"
+        f"User:\n{prompt}\n\nAssistant:"
+    )
+
+
+def _fit_prompt_to_tokens(tokenizer, data: dict) -> str:
+    """
+    Shrink the repository content until the whole chat prompt, including
+    the generation marker at the end, fits the model's input budget.
+    Truncating the tokenized prompt would cut off the instructions.
+    """
+    context_chars = DEFAULT_CONTEXT_CHARS
+    readme_chars = DEFAULT_README_CHARS
+
+    while True:
+        rendered = _render_chat(
+            tokenizer,
+            build_prompt(data, context_chars, readme_chars),
         )
+        token_count = len(tokenizer(rendered)["input_ids"])
+
+        if token_count <= HF_MAX_INPUT_TOKENS or context_chars <= 0:
+            return rendered
+
+        overflow = token_count / HF_MAX_INPUT_TOKENS
+        context_chars = int(context_chars / overflow * 0.9) - 200
+        readme_chars = min(readme_chars, max(context_chars // 3, 0))
+        context_chars = max(context_chars, 0)
+
+
+def _explain_with_hugging_face(data: dict) -> str:
+    tokenizer, model, torch = _hf_components()
+
+    rendered = _fit_prompt_to_tokens(tokenizer, data)
 
     inputs = tokenizer(
         rendered,
         return_tensors="pt",
-        truncation=True,
-        max_length=2048,
     )
 
     with torch.no_grad():
         output_ids = model.generate(
             **inputs,
-            max_new_tokens=220,
+            max_new_tokens=HF_MAX_NEW_TOKENS,
+            repetition_penalty=1.1,
             do_sample=False,
             use_cache=True,
         )
@@ -210,6 +256,9 @@ def _explain_with_ollama(prompt: str) -> str:
         "stream": False,
         "options": {
             "temperature": 0.2,
+            # Ollama's default context window is small; without this the
+            # start of a long prompt (the instructions) is silently dropped.
+            "num_ctx": OLLAMA_NUM_CTX,
         },
     }
 
@@ -244,9 +293,7 @@ def _explain_with_ollama(prompt: str) -> str:
 
 
 def explain_repository(data: dict) -> str:
-    prompt = build_prompt(data)
-
     if LLM_PROVIDER == "huggingface":
-        return _explain_with_hugging_face(prompt)
+        return _explain_with_hugging_face(data)
 
-    return _explain_with_ollama(prompt)
+    return _explain_with_ollama(build_prompt(data))

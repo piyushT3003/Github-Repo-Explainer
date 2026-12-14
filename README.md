@@ -33,7 +33,7 @@ $env:LLM_PROVIDER="huggingface"
 The optional Hugging Face adapter uses:
 
 ```text
-Qwen/Qwen2.5-0.5B-Instruct
+HuggingFaceTB/SmolLM2-135M-Instruct
 ```
 
 and requires a local PyTorch installation.
@@ -68,30 +68,28 @@ application remains practical on machines where Git is not installed.
 
 ## UI
 
-The application uses:
+A single focused page with a premium 3D look:
 
-- Starry black background
-- Glossy red accents
-- Dark glassmorphism panels
-- 3D hover motion
-- Hover lift/glow
-- Entrance reveal animation
-- Button microinteractions
-- Animated star-field/parallax-style motion
-- Smooth analysis loader
+- **3D hero** built with Three.js: a glowing glass core, a rotating
+  "dependency graph" of linked nodes, orbit rings with travelling light
+  packets, a deep star field, bloom post-processing and mouse parallax
+  (`frontend/assets/hero.html`). It pauses when off-screen and falls back to
+  a CSS orb if WebGL or the CDN is unavailable.
+- **Glass search card** overlapping the hero, with an animated gradient
+  border and one-click example repositories.
+- **3D tilt cards with glare** that follow the cursor, scroll-reveal
+  animations, count-up statistics and a cursor spotlight
+  (`frontend/assets/enhance.js`).
+- **Animated loader**: a rotating 3D cube with stage indicators.
+- **Results**: repository header, stat tiles, a language composition bar,
+  and tabs for the AI explanation (one card per section), a file tree with a
+  syntax-highlighted code viewer, the folder structure, and Markdown/JSON
+  export.
+- Friendly error cards (invalid URL, rate limit, Ollama offline, too large).
+- Respects `prefers-reduced-motion` and works on mobile.
 
-Pages:
-
-1. Home
-2. Explain Repository
-3. Repository Information
-4. Code Structure
-5. File Viewer
-6. AI Explanation
-7. Summary
-
-These pages present the same project workflow; no unrelated product features
-are included.
+Styling lives in `frontend/assets/style.css`; the base theme is in
+`.streamlit/config.toml`.
 
 ## Ports
 
@@ -158,6 +156,21 @@ Health:
 http://127.0.0.1:8001/health
 ```
 
+## Configuration
+
+All optional, set as environment variables before starting the backend:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `GITHUB_TOKEN` | none | Raises the GitHub API limit from 60 to 5,000 requests/hour |
+| `OLLAMA_MODEL` | `qwen2.5:3b` | Local Ollama model |
+| `OLLAMA_NUM_CTX` | `8192` | Ollama context window, so long prompts aren't cut |
+| `LLM_PROVIDER` | `ollama` | `huggingface` for in-process Transformers |
+| `HF_MODEL` | `HuggingFaceTB/SmolLM2-135M-Instruct` | Transformers model |
+| `HF_MAX_INPUT_TOKENS` | `2048` | Prompt budget; repository content is trimmed to fit |
+| `HF_MAX_NEW_TOKENS` | `700` | Length of the generated explanation |
+| `MAX_REPO_SIZE_KB` | `200000` | Larger repositories are rejected before download |
+
 ## API Keys
 
 No cloud LLM API key is required.
@@ -176,14 +189,14 @@ The LLM explanation is generated locally using Ollama by default.
 For deployment on Streamlit Community Cloud, use `streamlit_app.py` as the
 entrypoint. Cloud mode starts the FastAPI service inside the same Streamlit
 process and switches local inference to Hugging Face Transformers with
-`Qwen/Qwen2.5-0.5B-Instruct`, because a cloud worker cannot reach Ollama on a
+`HuggingFaceTB/SmolLM2-135M-Instruct`, because a cloud worker cannot reach Ollama on a
 personal computer.
 
 See `DEPLOY_STREAMLIT.md` for the deployment steps.
 
 ## Deploying on Streamlit Community Cloud
 
-Use `streamlit_app.py` as the Community Cloud entrypoint. The entrypoint starts the FastAPI backend on loopback within the same cloud worker and selects the Hugging Face Transformers provider with `Qwen/Qwen2.5-0.5B-Instruct` for cloud-local inference. The regular local run still uses Ollama + Qwen 2.5 3B.
+Use `streamlit_app.py` as the Community Cloud entrypoint. The entrypoint starts the FastAPI backend on loopback within the same cloud worker and selects the Hugging Face Transformers provider with `HuggingFaceTB/SmolLM2-135M-Instruct` for cloud-local inference. The regular local run still uses Ollama + Qwen 2.5 3B.
 
 Required deployment files:
 

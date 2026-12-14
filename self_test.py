@@ -57,6 +57,27 @@ with tempfile.TemporaryDirectory() as tmp:
     assert ".git/hidden.py" not in paths
     assert data["source_files"] == 1
 
+# Entry points and README are read before other files.
+with tempfile.TemporaryDirectory() as tmp:
+    repo_dir = Path(tmp)
+    (repo_dir / "aaa_docs").mkdir()
+    (repo_dir / "aaa_docs" / "guide.md").write_text("x" * 99_000, encoding="utf-8")
+    (repo_dir / "main.py").write_text("print('entry')", encoding="utf-8")
+    data = _read_files(repo_dir)
+    assert "main.py" in {item["path"] for item in data["files"]}
+
+# Instructions come first and the closing reminder survives any trimming.
+long_prompt = build_prompt({
+    "full_name": "demo/repository",
+    "description": "Demo",
+    "language": "Python",
+    "readme": "r" * 50_000,
+    "files": [{"path": "big.py", "content": "x" * 200_000}],
+})
+assert long_prompt.startswith("You are a senior software engineer")
+assert long_prompt.rstrip().endswith("six sections listed at the top.")
+assert len(long_prompt) < 30_000
+
 prompt = build_prompt({
     "full_name": "demo/repository",
     "description": "Demo repository",
@@ -136,25 +157,35 @@ ui = (project_root / "frontend" / "app.py").read_text(
 )
 
 for marker in [
-    "Home",
-    "Explain Repository",
-    "Repository Info",
-    "Code Structure",
-    "File Viewer",
-    "AI Explanation",
-    "Summary",
-    "parallax",
-    "floatOrb",
-    "reveal",
+    "Explain repository",
+    "Explanation",
+    "Files",
+    "Structure",
+    "Export",
     "smooth-loader",
+    "cx-reveal",
+    "cx-tilt",
+    "hero.html",
+    "enhance.js",
 ]:
-    assert marker in ui or marker.lower() in ui.lower()
+    assert marker in ui or marker.lower() in ui.lower(), marker
+
+assets = project_root / "frontend" / "assets"
+hero = (assets / "hero.html").read_text(encoding="utf-8")
+assert "three" in hero and "UnrealBloomPass" in hero
+assert "prefers-reduced-motion" in hero
+style = (assets / "style.css").read_text(encoding="utf-8")
+assert "prefers-reduced-motion" in style
+assert (assets / "favicon.png").exists()
+assert (project_root / ".streamlit" / "config.toml").exists()
 
 entry = (project_root / "streamlit_app.py").read_text(
     encoding="utf-8"
 )
 
-assert "start_backend()" not in entry
+# The backend must start lazily: never called at import time.
+import re
+assert not re.search(r"^\s*start_backend\(\)", entry, re.MULTILINE)
 assert "def start_backend()" in entry
 assert "SmolLM2-135M-Instruct" in entry
 
