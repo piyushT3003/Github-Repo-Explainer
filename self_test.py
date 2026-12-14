@@ -170,11 +170,11 @@ for marker in [
 ]:
     assert marker in ui or marker.lower() in ui.lower(), marker
 
-assets = project_root / "frontend" / "assets"
+assets = project_root / "web" / "public" / "assets"
 hero = (assets / "hero.html").read_text(encoding="utf-8")
 assert "three" in hero and "UnrealBloomPass" in hero
 assert "prefers-reduced-motion" in hero
-style = (assets / "style.css").read_text(encoding="utf-8")
+style = (project_root / "frontend" / "assets" / "style.css").read_text(encoding="utf-8")
 assert "prefers-reduced-motion" in style
 assert (assets / "favicon.png").exists()
 assert (project_root / ".streamlit" / "config.toml").exists()
@@ -188,5 +188,37 @@ import re
 assert not re.search(r"^\s*start_backend\(\)", entry, re.MULTILINE)
 assert "def start_backend()" in entry
 assert "SmolLM2-135M-Instruct" in entry
+
+# ---- Vercel web version -------------------------------------------------
+import os
+import sys
+
+sys.path.insert(0, str(project_root / "web"))
+for key in ("LLM_BASE_URL", "LLM_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "AI_GATEWAY_API_KEY"):
+    os.environ.pop(key, None)
+
+import app as web_app  # noqa: E402
+from explainer.cloud_llm import active_provider  # noqa: E402
+
+web_client = TestClient(web_app.app)
+assert web_client.get("/api/health").json()["configured"] is False
+with patch("app.analyze_repository", return_value=mock_analysis.copy()):
+    missing_key = web_client.post("/api/explain", json={"repo_url": "https://github.com/test/demo"})
+    assert missing_key.status_code == 503 and "GEMINI_API_KEY" in missing_key.json()["detail"]
+
+os.environ["GEMINI_API_KEY"] = "test"
+assert active_provider()["name"] == "gemini"
+os.environ.pop("GEMINI_API_KEY")
+
+with patch("app.analyze_repository", return_value=mock_analysis.copy()), patch(
+    "app.explain_repository", return_value="## PROJECT OVERVIEW\nDemo."
+):
+    ok = web_client.post("/api/explain", json={"repo_url": "https://github.com/test/demo"})
+    assert ok.status_code == 200 and "readme" not in ok.json()
+
+public = project_root / "web" / "public"
+for name in ("index.html", "assets/app.js", "assets/site.css", "assets/hero.html", "assets/enhance.js"):
+    assert (public / name).exists(), name
+assert "DOMPurify.sanitize" in (public / "assets" / "app.js").read_text(encoding="utf-8")
 
 print("ALL SELF-TESTS PASSED")

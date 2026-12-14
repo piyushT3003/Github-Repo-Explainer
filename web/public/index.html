@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CodeExplainer · Understand any GitHub repo</title>
+  <meta name="description" content="Paste a public GitHub repository and get a clear, beginner-friendly explanation of its code, structure and architecture.">
+  <meta name="theme-color" content="#04050a">
+  <meta property="og:title" content="CodeExplainer · Understand any GitHub repo">
+  <meta property="og:description" content="AI explanations of any public GitHub repository, with a 3D interface.">
+  <link rel="icon" type="image/png" href="/assets/favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+  <main class="cx-wrap">
+    <nav class="cx-nav">
+      <div class="cx-brand">
+        <div class="cx-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m13.5 4-3 16"/></svg></div>
+        <div>Code<span class="light">Explainer</span></div>
+      </div>
+      <div class="cx-pill" id="status"><span class="cx-dot"></span><b>Checking…</b></div>
+    </nav>
+
+    <iframe class="cx-hero-frame" src="/assets/hero.html?mode=web" title="3D illustration" loading="eager"></iframe>
+
+    <form class="cx-search" id="search-form" autocomplete="off">
+      <label class="cx-search-label" for="repo-url">Public GitHub repository</label>
+      <div class="cx-row">
+        <input class="cx-input" id="repo-url" name="repo_url" type="url" inputmode="url" spellcheck="false"
+               placeholder="https://github.com/owner/repository" required>
+        <button class="cx-btn cx-btn-primary" id="submit" type="submit">Explain repository →</button>
+      </div>
+      <div class="cx-examples">
+        <span class="cx-try">Try</span>
+        <button type="button" class="cx-chip" data-url="https://github.com/psf/requests">psf/requests</button>
+        <button type="button" class="cx-chip" data-url="https://github.com/pallets/flask">pallets/flask</button>
+        <button type="button" class="cx-chip" data-url="https://github.com/expressjs/express">expressjs/express</button>
+      </div>
+    </form>
+
+    <div id="loader" class="cx-hidden" aria-live="polite">
+      <div class="smooth-loader">
+        <div class="cx-cube-wrap">
+          <div class="cx-orbit"></div>
+          <div class="cx-cube"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="cx-loader-title">Analyzing repository</div>
+        <div class="cx-loader-sub"><code id="loader-repo"></code> · this usually takes 15–60 seconds</div>
+        <div class="cx-progress"><span></span></div>
+        <div class="cx-stages">
+          <span class="cx-stage">Fetching repository</span>
+          <span class="cx-stage">Reading source files</span>
+          <span class="cx-stage">Generating explanation</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="error"></div>
+    <section id="results" class="cx-hidden"></section>
+
+    <section id="how">
+      <div class="cx-h2 cx-reveal">How it <span class="grad">works</span></div>
+      <div class="cx-lead cx-reveal">Three steps. Nothing to install, no sign-up.</div>
+      <div class="cx-steps">
+        <div class="cx-card cx-step cx-tilt cx-reveal" data-delay="0">
+          <div class="num">01</div>
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></div>
+          <h4>Fetch the repository</h4>
+          <p>Downloads the public repository's latest code straight from GitHub.</p>
+        </div>
+        <div class="cx-card cx-step cx-tilt cx-reveal" data-delay="120">
+          <div class="num">02</div>
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></div>
+          <h4>Read what matters</h4>
+          <p>Prioritises the README, entry points and configs, and skips binaries, builds and dependency folders.</p>
+        </div>
+        <div class="cx-card cx-step cx-tilt cx-reveal" data-delay="240">
+          <div class="num">03</div>
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/><path d="M19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"/></svg></div>
+          <h4>Explain it simply</h4>
+          <p>An AI model writes an overview, features, architecture and key files, grounded only in the code.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="cx-footer">
+      <span>CodeExplainer · FastAPI on Vercel and a free AI model</span>
+      <span><a href="https://github.com/piyushT3003/Github-Repo-Explainer" target="_blank" rel="noopener">Source on GitHub ↗</a></span>
+    </footer>
+  </main>
+
+  <!-- Markdown rendering + sanitising (AI output is untrusted) and syntax highlighting -->
+  <script src="https://cdn.jsdelivr.net/npm/marked@15.0.12/marked.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.11.1/build/highlight.min.js" defer></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.11.1/build/styles/github-dark.min.css">
+  <script src="/assets/enhance.js" defer></script>
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>

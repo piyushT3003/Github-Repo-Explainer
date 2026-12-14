@@ -156,9 +156,9 @@
   <div id="fallback"></div>
   <div class="veil"></div>
   <div class="copy">
-    <span class="eyebrow"><span class="dot">✦</span>Local AI · No API keys · Open source</span>
+    <span class="eyebrow"><span class="dot">✦</span><span id="badge">Local AI · No API keys · Open source</span></span>
     <h1>Understand any<br><span class="grad">GitHub repo</span><br>in a minute.</h1>
-    <p class="sub">Paste a public repository. CodeExplainer reads the code, maps its structure and writes a clear, beginner-friendly walkthrough with a local AI model.</p>
+    <p class="sub" id="sub">Paste a public repository. CodeExplainer reads the code, maps its structure and writes a clear, beginner-friendly walkthrough with a local AI model.</p>
     <div class="chips">
       <span class="chip"><b>01</b>Fetch</span>
       <span class="chip"><b>02</b>Read the code</span>
@@ -168,6 +168,13 @@
   <div class="scroll-hint"></div>
 </div>
 
+<script>
+  // The web version embeds this page as hero.html?mode=web.
+  if (new URLSearchParams(location.search).get("mode") === "web") {
+    document.getElementById("badge").textContent = "Free · No sign-up · Open source";
+    document.getElementById("sub").textContent = "Paste a public repository. CodeExplainer reads the code, maps its structure and writes a clear, beginner-friendly walkthrough with AI.";
+  }
+</script>
 <script type="importmap">
 { "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.171.0/build/three.module.js",

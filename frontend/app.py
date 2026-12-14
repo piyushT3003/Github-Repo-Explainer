@@ -13,10 +13,10 @@ BACKEND_URL = "http://127.0.0.1:8001"
 # This file runs directly (`streamlit run frontend/app.py`) and through
 # streamlit_app.py via exec(), where __file__ is the repository root file.
 _here = Path(__file__).resolve().parent
-ASSETS = next(
-    p for p in (_here / "assets", _here / "frontend" / "assets")
-    if p.exists()
-)
+ROOT = _here.parent if _here.name == "frontend" else _here
+ASSETS = ROOT / "frontend" / "assets"
+# 3D hero, effects script and favicon are shared with the Vercel web version.
+SHARED = ROOT / "web" / "public" / "assets"
 
 EXAMPLES = [
     "https://github.com/psf/requests",
@@ -26,7 +26,7 @@ EXAMPLES = [
 
 st.set_page_config(
     page_title="CodeExplainer · Understand any GitHub repo",
-    page_icon=str(ASSETS / "favicon.png"),
+    page_icon=str(SHARED / "favicon.png"),
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -47,7 +47,10 @@ for key, default in {
 
 @st.cache_data(show_spinner=False)
 def read_asset(name: str) -> str:
-    return (ASSETS / name).read_text(encoding="utf-8")
+    path = ASSETS / name
+    if not path.exists():
+        path = SHARED / name
+    return path.read_text(encoding="utf-8")
 
 
 st.markdown(

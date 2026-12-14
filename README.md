@@ -184,6 +184,40 @@ The LLM explanation is generated locally using Ollama by default.
 - Large repositories are limited before local LLM inference.
 - The explanation is generated dynamically and is not hard-coded.
 
+## Web version on Vercel (free)
+
+`web/` is a version of the app that runs on Vercel's free Hobby plan:
+
+- `web/public/`: the same 3D interface as static HTML/CSS/JS (served by Vercel's CDN)
+- `web/app.py`: a FastAPI function with `/api/explain` and `/api/health`
+- `web/explainer/`: repository processing and the prompt, shared with the local backend
+- AI: Google Gemini's free tier through its OpenAI-compatible API (no credit card)
+
+Vercel can't run Streamlit or a local model, so the web version uses a free
+cloud model instead. The local Ollama app is unchanged.
+
+### Deploy
+
+1. Get a free API key at <https://aistudio.google.com/apikey> (Google account, no card).
+2. Import this repository in Vercel and set **Root Directory** to `web`.
+3. Add the environment variable `GEMINI_API_KEY` with your key and deploy.
+
+Optional variables: `LLM_MODEL` (default `gemini-3.8-flash`), `GITHUB_TOKEN`
+(raises GitHub's API limit; without it, details like stars may be missing
+when the shared limit is hit, but the analysis still works), and `GROQ_API_KEY`
+or `LLM_BASE_URL` + `LLM_API_KEY` for another OpenAI-compatible provider.
+
+### Run the web version locally
+
+```powershell
+cd web
+pip install -r requirements.txt
+$env:GEMINI_API_KEY="your-key"
+uvicorn app:app --port 8002
+```
+
+Open <http://127.0.0.1:8002>.
+
 ## Streamlit Community Cloud
 
 For deployment on Streamlit Community Cloud, use `streamlit_app.py` as the
